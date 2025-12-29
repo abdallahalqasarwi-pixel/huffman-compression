@@ -1,0 +1,474 @@
+@model HuffmanCompressor.Models.CompressionViewModel
+@{
+    ViewData["Title"] = "Huffman File Compressor";
+    var report = Model?.Report;
+    var error = Model?.Error ?? TempData["Error"] as string;
+    var hasCompressedData = !string.IsNullOrWhiteSpace(Model?.CompressedDataBase64);
+    var compressedFileName = Model?.CompressedFileName ?? "compressed.huf";
+    var headerHex = report?.HeaderBytes != null && report.HeaderBytes.Length > 0
+        ? System.BitConverter.ToString(report.HeaderBytes).Replace("-", " ")
+        : "-";
+}
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>@ViewData["Title"]</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        .header {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            padding: 30px;
+            margin-bottom: 20px;
+        }
+
+        .upload-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 30px;
+            margin-bottom: 20px;
+        }
+
+        .upload-box {
+            border: 2px dashed #667eea;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            transition: all 0.3s ease;
+        }
+
+        .upload-box:hover {
+            border-color: #764ba2;
+            background: #f8f9ff;
+        }
+
+        .upload-box h3 {
+            color: #333;
+            margin-bottom: 15px;
+        }
+
+        .file-input {
+            display: none;
+        }
+
+        .file-label {
+            display: inline-block;
+            padding: 10px 20px;
+            background: #667eea;
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background 0.3s ease;
+        }
+
+        .file-label:hover {
+            background: #764ba2;
+        }
+
+        .file-name {
+            margin-top: 10px;
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        .btn {
+            padding: 12px 30px;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-top: 15px;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #764ba2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(102, 126, 234, 0.4);
+        }
+
+        .btn-secondary {
+            background: #48bb78;
+            color: white;
+        }
+
+        .btn-secondary:hover {
+            background: #38a169;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(72, 187, 120, 0.4);
+        }
+
+        .error {
+            background: #fed7d7;
+            color: #c53030;
+            padding: 15px;
+            border-radius: 6px;
+            margin-bottom: 20px;
+        }
+
+        .details-panel {
+            margin-top: 30px;
+        }
+
+        .details-header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 20px;
+            border-radius: 8px 8px 0 0;
+        }
+
+        .details-content {
+            background: #f7fafc;
+            padding: 20px;
+            border-radius: 0 0 8px 8px;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-box {
+            background: white;
+            padding: 15px;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-label {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #333;
+            word-break: break-word;
+        }
+
+        .download-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: white;
+            border-radius: 6px;
+            padding: 15px;
+            border-left: 4px solid #48bb78;
+            margin-bottom: 20px;
+            gap: 12px;
+        }
+
+        .frequency-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 6px;
+            overflow: hidden;
+            margin-top: 15px;
+        }
+
+        .frequency-table th {
+            background: #667eea;
+            color: white;
+            padding: 12px;
+            text-align: left;
+        }
+
+        .frequency-table td {
+            padding: 10px 12px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        .frequency-table tr:hover {
+            background: #f7fafc;
+        }
+
+        .header-hex {
+            background: white;
+            border-radius: 6px;
+            padding: 12px;
+            border: 1px solid #e2e8f0;
+            font-family: 'Consolas', 'Courier New', monospace;
+            font-size: 0.95rem;
+            line-height: 1.5;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .section-title {
+            font-size: 1.3rem;
+            color: #333;
+            margin: 20px 0 10px 0;
+            padding-bottom: 10px;
+            border-bottom: 2px solid #667eea;
+        }
+
+        @@media (max-width: 768px) {
+            .upload-section {
+                grid-template-columns: 1fr;
+            }
+
+            .download-row {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Huffman File Compressor</h1>
+            <p>Compress and decompress files using Huffman coding algorithm</p>
+        </div>
+
+        @if (!string.IsNullOrEmpty(error))
+        {
+            <div class="error">
+                <strong>Error:</strong> @error
+            </div>
+        }
+
+        <div class="card">
+            <div class="upload-section">
+                <div class="upload-box">
+                    <h3>Compress File</h3>
+                    <form id="compressForm" method="post" action="/Home/Compress" enctype="multipart/form-data">
+                        <label for="compressFile" class="file-label">
+                            Choose File
+                        </label>
+                        <input type="file" id="compressFile" name="file" class="file-input" required />
+                        <div class="file-name" id="compressFileName">No file selected</div>
+                        <button type="submit" class="btn btn-primary">Compress</button>
+                    </form>
+                </div>
+
+                <div class="upload-box">
+                    <h3>Decompress File</h3>
+                    <form id="decompressForm" method="post" action="/Home/Decompress" enctype="multipart/form-data">
+                        <label for="decompressFile" class="file-label">
+                            Choose .huf File
+                        </label>
+                        <input type="file" id="decompressFile" name="file" class="file-input" accept=".huf" required />
+                        <div class="file-name" id="decompressFileName">No file selected</div>
+                        <button type="submit" class="btn btn-secondary">Decompress</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        @if (report != null)
+        {
+            <div class="card details-panel">
+                <div class="details-header">
+                    <h2>Compression Details</h2>
+                </div>
+                <div class="details-content">
+                    @if (hasCompressedData)
+                    {
+                        <div class="download-row">
+                            <div>
+                                <div class="stat-label">Compressed file</div>
+                                <div class="stat-value">@compressedFileName</div>
+                            </div>
+                            <button type="button" class="btn btn-primary" id="downloadCompressedBtn">Download</button>
+                        </div>
+                        <input type="hidden" id="compressedData" value="@Model!.CompressedDataBase64" />
+                        <input type="hidden" id="compressedFileName" value="@compressedFileName" />
+                    }
+
+                    <div class="section-title">File Metadata</div>
+                    <div class="stat-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Original File</div>
+                            <div class="stat-value">@report.OriginalFileName</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Original Extension</div>
+                            <div class="stat-value">@(!string.IsNullOrWhiteSpace(report.OriginalExtension) ? report.OriginalExtension : "-")</div>
+                        </div>
+                    </div>
+
+                    <div class="section-title">Compression Statistics</div>
+                    <div class="stat-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Original Size</div>
+                            <div class="stat-value">@report.OriginalSizeBytes.ToString("N0") B</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Compressed Size</div>
+                            <div class="stat-value">@report.CompressedSizeBytes.ToString("N0") B</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Compression Ratio</div>
+                            <div class="stat-value">@report.CompressionRatio.ToString("F3")</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Space Saved</div>
+                            <div class="stat-value">@report.SpaceSavedPercentage.ToString("F2")%</div>
+                        </div>
+                    </div>
+
+                    <div class="section-title">Huffman Tree Information</div>
+                    <div class="stat-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Leaf Nodes</div>
+                            <div class="stat-value">@report.LeafNodeCount</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Tree Height</div>
+                            <div class="stat-value">@report.TreeHeight</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Total Nodes</div>
+                            <div class="stat-value">@report.TotalNodeCount</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Unique Symbols</div>
+                            <div class="stat-value">@report.UniqueSymbolCount</div>
+                        </div>
+                    </div>
+
+                    <div class="section-title">Header Information</div>
+                    <div class="stat-grid">
+                        <div class="stat-box">
+                            <div class="stat-label">Header Size</div>
+                            <div class="stat-value">@report.HeaderSizeBytes B</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Tree Structure Bits</div>
+                            <div class="stat-value">@report.TreeStructureBits</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Leaf Symbols</div>
+                            <div class="stat-value">@report.LeafSymbolsCount</div>
+                        </div>
+                        <div class="stat-box">
+                            <div class="stat-label">Padding Bits</div>
+                            <div class="stat-value">@report.PaddingBits</div>
+                        </div>
+                    </div>
+
+                    <div class="section-title">Header (raw bytes)</div>
+                    <div class="header-hex">@headerHex</div>
+
+                    <div class="section-title">Frequency Table</div>
+                    <table class="frequency-table">
+                        <thead>
+                            <tr>
+                                <th>Byte Value</th>
+                                <th>Character</th>
+                                <th>Frequency</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < 256; i++)
+                            {
+                                if (report.ByteFrequencies[i] > 0)
+                                {
+                                    <tr>
+                                        <td>@i</td>
+                                        <td>@(i >= 32 && i < 127 ? ((char)i).ToString() : "-")</td>
+                                        <td>@report.ByteFrequencies[i].ToString("N0")</td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        }
+    </div>
+
+    <script>
+        document.getElementById('compressFile')?.addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name || 'No file selected';
+            document.getElementById('compressFileName').textContent = fileName;
+        });
+
+        document.getElementById('decompressFile')?.addEventListener('change', function(e) {
+            const fileName = e.target.files[0]?.name || 'No file selected';
+            document.getElementById('decompressFileName').textContent = fileName;
+        });
+
+        (function() {
+            const dataField = document.getElementById('compressedData');
+            if (!dataField || !dataField.value) {
+                return;
+            }
+
+            const fileName = document.getElementById('compressedFileName')?.value || 'compressed.huf';
+            const byteCharacters = atob(dataField.value);
+            const byteNumbers = new Array(byteCharacters.length);
+            for (let i = 0; i < byteCharacters.length; i++) {
+                byteNumbers[i] = byteCharacters.charCodeAt(i);
+            }
+            const blob = new Blob([new Uint8Array(byteNumbers)], { type: 'application/octet-stream' });
+            const downloadUrl = URL.createObjectURL(blob);
+
+            const triggerDownload = () => {
+                const link = document.createElement('a');
+                link.href = downloadUrl;
+                link.download = fileName;
+                document.body.appendChild(link);
+                link.click();
+                link.remove();
+            };
+
+            const downloadBtn = document.getElementById('downloadCompressedBtn');
+            if (downloadBtn) {
+                downloadBtn.addEventListener('click', triggerDownload);
+            }
+
+            // Automatically start the download after compression so the flow matches the old behavior.
+            triggerDownload();
+        })();
+    </script>
+</body>
+</html>
